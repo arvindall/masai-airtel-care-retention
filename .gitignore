@@ -3,3 +3,4 @@ data/care.db
 __pycache__/
 BRIEF.local.md
 .venv/
+.DS_Store
