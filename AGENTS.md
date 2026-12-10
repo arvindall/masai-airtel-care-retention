@@ -7,6 +7,7 @@ End-to-end data engineering, SQL, statistics, churn ML, and offline LLM/RAG caps
 - **Strict single-milestone scope:** Focus EXCLUSIVELY on the single active milestone marked `[>]` below (or the first unchecked `[ ]` milestone if none is marked `[>]`).
 - **Do NOT mention future milestones:** Never preview, reference, explain, or scaffold any milestone after the active one in your responses unless I explicitly ask.
 - **Pair-programming coach, not code generator:** Do NOT write complete solution scripts or README answers unless I explicitly ask for a full snippet. Instead: explain the concept, outline the approach or function signatures, review the code I write, and give targeted hints when an acceptance check fails.
+- **README answers default to templates:** A request to create or complete a README section means create its headings, required structure, evidence-file references, and fill-in prompts only. Draft final answer prose only when I explicitly ask for the finished wording; this preserves the learning-first workflow.
 - **Outline format — numbered steps, not one-liners:** When outlining a function's approach, give a numbered, step-by-step breakdown per function (exact method/column names, order of operations, edge cases) instead of a single-line docstring comment, so I don't have to cross-reference `BRIEF.local.md` or other sources while coding.
 - **Check the local spec first:** Read `BRIEF.local.md` (git-ignored) for the active milestone's exact column names, formulas, and acceptance criteria before reviewing code or giving hints.
 - **Checkpoint update:** Only after all acceptance criteria for the active milestone pass, mark it `[x]` and advance `[>]` to the next milestone.
@@ -30,8 +31,8 @@ End-to-end data engineering, SQL, statistics, churn ML, and offline LLM/RAG caps
 
 ## Milestones & 12-Day Schedule
 - [x] **M0 — Setup & Seed (Day 1):** Python 3.12+, `.venv` + pinned `requirements.txt`, `.gitignore`, 4 verbatim starter scripts, `python generate_data.py` (`2450 3582 8 30 16 40 14`).
-- [>] **M1 — Part A (Days 1–2, 18m):** `part_a_ingest.py`, `schema_check.py`, `part_a_clean.py` -> clean CSVs + 6 reports + README `A-1`, `A-2`.
-- [ ] **M2 — Part B (Days 3–4, 18m):** `schema.sql`, `build_db.py`, `queries.sql`, `part_b_reconcile.py` -> `subscriber_features.csv` + SQL/pandas/DuckDB parity + README `B-1`, `B-2`.
+- [x] **M1 — Part A (Days 1–2, 18m):** `part_a_ingest.py`, `schema_check.py`, `part_a_clean.py` -> clean CSVs + 6 reports + README `A-1`, `A-2`.
+- [>] **M2 — Part B (Days 3–4, 18m):** `schema.sql`, `build_db.py`, `queries.sql`, `part_b_reconcile.py` -> `subscriber_features.csv` + SQL/pandas/DuckDB parity + README `B-1`, `B-2`.
 - [ ] **M3 — Part C (Days 5–6, 14m):** `part_c_stats.py`, `charts.py`, `tests/test_charts.py`, `pytest.ini` -> stats outputs + `pytest_charts.txt` + README `C-1`..`C-4`.
 - [ ] **M4 — Part D (Days 7–8, 28m):** `part_d_model.py` -> leakage check, CV comparison, imbalance, INR threshold, `churn_scores.csv` + README `D-1`..`D-5`.
 - [ ] **M5 — Part E1–E3 (Days 9–10, 15m):** `contract.py`, `part_e_extract.py`, `rag.py`, `guards.py` -> 293 extractions, 24-row RAG grid, ablation, guards + README `E-1`..`E-3`.
