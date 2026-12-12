@@ -27,16 +27,17 @@ The numeric predictors contain 90 billing-total mismatches, 6 out-of-range tenur
 | Trade-off | Alternatives compared | Measured numbers and file | Choice | What it costs |
 | --- | --- | --- | --- | --- |
 | **A-2** | `plan_median` vs. `global_median` vs. `global_mean` for `monthly_charges_inr` | `plan_median` MAE **INR 50.25** vs. `global_median` **INR 187.15** vs. `global_mean` **INR 194.38** (`outputs/imputation_experiment.csv`) | `plan_median` | High small-sample variance or `NaN` when a new or retired `plan_id` has few or zero observed rows, requiring a global fallback |
+| **B-1** | SQLite vs. pandas vs. DuckDB for q07 and q08 | `outputs/engine_comparison.csv`: DuckDB q07 **0.00267s** and q08 **0.00644s**; pandas q07 **0.00282s** and q08 **0.02063s**; SQLite q07 **0.00718s** and q08 **0.01707s** | DuckDB | Timings come from a small 2,388-subscriber dataset and do not directly forecast a 100-million-row workload. |
 
 ## Part B — Relational Layer and SQL Answers
 ### B-1. Engine and set-operation trade-off
-Write two short paragraphs after generating the Part B outputs:
+For a nightly analytical job over 100 million rows, I would choose DuckDB. In `outputs/engine_comparison.csv`, DuckDB was fastest for q07 at 0.00267 seconds, compared with pandas at 0.00282 seconds and SQLite at 0.00718 seconds; it was also fastest for q08 at 0.00644 seconds, compared with SQLite at 0.01707 seconds and pandas at 0.02063 seconds. These timings come from a small 2,388-subscriber dataset, so they are directional evidence rather than direct 100-million-row performance forecasts.
 
-1. Compare SQLite, pandas, and DuckDB for `q07` and `q08` using the measured seconds in `outputs/engine_comparison.csv`. State which engine you would choose for a nightly job on 100 million rows, explain the decision, and note that the measurements come from a small table.
-2. Cite the `q05` counts from its SQL output. Explain the difference between `UNION` and `UNION ALL`, why their counts differ, and when each operation is appropriate.
+In `outputs/sql_q05_set_operations.csv`, `UNION ALL` counts 1,501 subscriber-set appearances, while `UNION` returns 1,261 unique subscribers. The 240-count difference is the subscribers who raised both a billing and a router ticket: `UNION ALL` retains both category memberships, while `UNION` deduplicates them. Use `UNION ALL` when category membership must remain visible; use `UNION` when the result must be one unique-customer list.
 
 ### B-2. Constraint protection
-For each failed insert recorded in `outputs/constraint_tests.csv`, write one line that:
-
-1. Names the real data-entry mistake prevented by the constraint.
-2. Explains the downstream consequence if the database accepted that invalid row.
+- **`fk_unknown_plan` (`plan_id = 'P99'`):** Prevents assigning a subscriber to an invalid or uncatalogued plan code, which would otherwise cause `INNER JOIN` plan queries, such as q02 and q09, to silently drop that subscriber from churn reporting and model training.
+- **`pk_duplicate` (`subscriber_id = 'S0001'`):** Prevents importing a duplicate subscriber record with an already-assigned primary key, which would otherwise double-count the customer in subscriber totals and create join fan-out with tickets or monthly usage.
+- **`unique_phone` (duplicate phone):** Prevents registering two separate subscriber accounts under the same 10-digit phone number, which would otherwise create ambiguous caller or SMS lookups and fragment one customer's billing and ticket history across duplicate profiles.
+- **`not_null_name` (`name = NULL`):** Prevents creating an unnamed subscriber record, which would otherwise exclude the customer from name-based filters, such as q01, and leave support agents without a name during retention outreach.
+- **`fk_unknown_subscriber` (ticket for `S9999`):** Prevents logging an orphan support ticket against a non-existent subscriber ID, which would otherwise inflate total ticket counts while disappearing from subscriber-level q09 rollups.

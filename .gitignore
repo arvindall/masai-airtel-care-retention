@@ -3,4 +3,5 @@ data/care.db
 __pycache__/
 BRIEF.local.md
 .venv/
+.agent-backups/
 .DS_Store

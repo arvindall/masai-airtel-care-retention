@@ -112,5 +112,7 @@ if __name__ == "__main__":
         "auth_failure_retried": auth_failure_retried,
     }
 
-    with open(os.path.join("outputs", "ingest_report.json"), "w", encoding="utf-8") as f:
+    with open(
+        os.path.join("outputs", "ingest_report.json"), "w", encoding="utf-8"
+    ) as f:
         json.dump(report, f, indent=2)
