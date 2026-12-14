@@ -35,8 +35,8 @@ End-to-end data engineering, SQL, statistics, churn ML, and offline LLM/RAG caps
 ## Milestones & 12-Day Schedule
 - [x] **M0 — Setup & Seed (Day 1):** Python 3.12+, `.venv` + pinned `requirements.txt`, `.gitignore`, 4 verbatim starter scripts, `python generate_data.py` (`2450 3582 8 30 16 40 14`).
 - [x] **M1 — Part A (Days 1–2, 18m):** `part_a_ingest.py`, `schema_check.py`, `part_a_clean.py` -> clean CSVs + 6 reports + README `A-1`, `A-2`.
-- [>] **M2 — Part B (Days 3–4, 18m):** `schema.sql`, `build_db.py`, `queries.sql`, `part_b_reconcile.py` -> `subscriber_features.csv` + SQL/pandas/DuckDB parity + README `B-1`, `B-2`.
-- [ ] **M3 — Part C (Days 5–6, 14m):** `part_c_stats.py`, `charts.py`, `tests/test_charts.py`, `pytest.ini` -> stats outputs + `pytest_charts.txt` + README `C-1`..`C-4`.
+- [x] **M2 — Part B (Days 3–4, 18m):** `schema.sql`, `build_db.py`, `queries.sql`, `part_b_reconcile.py` -> `subscriber_features.csv` + SQL/pandas/DuckDB parity + README `B-1`, `B-2`.
+- [>] **M3 — Part C (Days 5–6, 14m):** `part_c_stats.py`, `charts.py`, `tests/test_charts.py`, `pytest.ini` -> stats outputs + `pytest_charts.txt` + README `C-1`..`C-4`.
 - [ ] **M4 — Part D (Days 7–8, 28m):** `part_d_model.py` -> leakage check, CV comparison, imbalance, INR threshold, `churn_scores.csv` + README `D-1`..`D-5`.
 - [ ] **M5 — Part E1–E3 (Days 9–10, 15m):** `contract.py`, `part_e_extract.py`, `rag.py`, `guards.py` -> 293 extractions, 24-row RAG grid, ablation, guards + README `E-1`..`E-3`.
 - [ ] **M6 — Part E4–E5 & Polish (Days 11–12, 7m):** `app.py`, `tests/test_app.py`, `part_e_queue.py`, final `README.md` (`E-4`, 10-row trade-off ledger, <=250-word decision memo, `"How to run"`, clean-clone dry run).
