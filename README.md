@@ -32,16 +32,14 @@ streamlit run app.py
 
 ## Part A — Ingest, Validate and Clean
 ### A-1. Audit findings that would most distort a churn model
-The 30 exact duplicate rows plus 20 key duplicates after exact deduplication in `outputs/audit_report.csv` would double-count affected subscribers during training, bias churn rates, and risk leaking the same subscriber into both training and test splits; the 20 stale key duplicates also carry outdated `monthly_charges_inr` values.
-
-`contract_distinct_raw` is 13 instead of three valid contract types, and 1,136 rows fail the contract `allowed` check in `outputs/validation_report.csv`; formatting variants split month-to-month, one-year, and two-year subscriptions across separate categories, diluting one of the strongest predictors of subscriber churn.
-
-The numeric predictors contain 90 billing-total mismatches, 6 out-of-range tenure values (up to 999 or -4), 8 non-positive monthly charges, 90 missing tenure values, and 60 missing charge values in `outputs/audit_report.csv`. Extreme impossible values would severely skew `StandardScaler` means and variances and distort linear decision boundaries, while missing tenure and charge entries would drop rows or bias training if left unimputed.
+- **Duplicate and stale subscriber records (`outputs/audit_report.csv`):** Removing 30 exact row duplicates still leaves 20 key-level subscriber duplicates carrying conflicting, outdated `monthly_charges_inr` values. Left unresolved, those records double-count specific subscribers during training, distort the apparent churn rate, and risk leaking the same customer across train and test splits.
+- **Fragmented contract labels (`outputs/validation_report.csv`):** Raw exports contain 13 distinct contract strings (`contract_distinct_raw = 13`) instead of the three canonical tiers, causing 1,136 rows to fail schema validation. Without normalization, formatting variants fracture `month-to-month`, `one-year`, and `two-year` plans into sparse dummy columns, diluting one of the strongest structural predictors of telecom churn.
+- **Corrupt numeric values and missingness (`outputs/audit_report.csv`):** Numeric fields contain 6 impossible tenure values (reaching 999 or -4), 8 non-positive monthly charges, 90 billing-total mismatches, 90 missing tenures, and 60 missing monthly charges. Extreme values such as 999 and -4 inflate `StandardScaler` means and variances and pull linear decision boundaries off-center, while unhandled missing tenure and charge entries either drop valid rows or bias model weights.
 
 ### A-2. Imputation trade-off
-- **Choice and evidence:** Using `plan_median` for `monthly_charges_inr` gave an MAE of INR 50.25 in `outputs/imputation_experiment.csv`, compared with INR 187.15 for `global_median` and INR 194.38 for `global_mean`.
-- **Cost of rejected choices:** Choosing a global imputer instead would add INR 136.90 (`global_median`) to INR 144.13 (`global_mean`) of pricing error per imputed subscriber, blurring cheap prepaid plans (INR 299) with expensive fibre plans (INR 999–1,199).
-- **When a rejected option is better:** `global_median` would be safer when a plan has very few or zero observed rows, such as a brand-new or retired plan, because a per-plan median would have too little data or evaluate to `NaN`.
+- **Choice and evidence:** Imputing missing `monthly_charges_inr` with **`plan_median`** achieves an MAE of **INR 50.25**, reducing error by **73.1%** versus **`global_median`** (INR 187.15) and **74.1%** versus **`global_mean`** (INR 194.38) in `outputs/imputation_experiment.csv`.
+- **Cost of rejected choices:** Falling back to a global imputer adds INR 136.90 (`global_median`) to INR 144.13 (`global_mean`) of pricing error per imputed subscriber because it collapses distinct tariff tiers, blending entry-level prepaid plans (INR 299) with high-tier fibre plans (INR 999–1,199).
+- **When a rejected option is better:** **`global_median`** is safer when a plan tier has very few or zero observed rows, such as a newly launched tariff or retired legacy plan, where a per-plan median may be unstable or evaluate to `NaN`.
 
 ## Trade-off ledger
 | Trade-off | Alternatives compared | Measured numbers and file | Choice | What it costs |
