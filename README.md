@@ -8,6 +8,13 @@ Run these commands from the repository root, in this exact order:
 python generate_data.py
 python part_a_ingest.py
 python part_a_clean.py
+python build_db.py
+python run_queries.py
+cp outputs/sql_q09_features.csv outputs/subscriber_features.csv
+python part_b_reconcile.py
+python part_c_stats.py
+python -m pytest -q tests/test_charts.py > outputs/pytest_charts.txt
+python part_d_model.py
 ```
 
 ## Part A — Ingest, Validate and Clean
@@ -30,6 +37,9 @@ The numeric predictors contain 90 billing-total mismatches, 6 out-of-range tenur
 | **B-1** | SQLite vs. pandas vs. DuckDB for q07 and q08 | `outputs/engine_comparison.csv`: DuckDB q07 **0.00267s** and q08 **0.00644s**; pandas q07 **0.00282s** and q08 **0.02063s**; SQLite q07 **0.00718s** and q08 **0.01707s** | DuckDB | Timings come from a small 2,388-subscriber dataset and do not directly forecast a 100-million-row workload. |
 | **C-2** | Sample size `n = 40` vs. `n = 160` tickets per SLA audit study | Type I error: `0.0685` (`n = 40`) vs. `0.0555` (`n = 160`); true-mean 28-hour rejection rate / power: `0.2600` (`n = 40`) vs. `0.8915` (`n = 160`), `1 - rejection_rate`: `0.7400` vs. `0.1085` (`outputs/error_rates.csv`) | `n = 160` tickets per audit study | 120 extra tickets manually reviewed per study (4× QA review workload) |
 | **C-4** | `IQR 1.0` vs. `IQR 1.5` vs. `IQR 3.0` vs. `z-score 3` | Flagged closed tickets: `IQR 1.0` = 254, `IQR 1.5` = 160, `z-score 3` = 64, `IQR 3.0` = 34 (`outputs/outliers.csv`) | `IQR 1.5` (160 tickets above 59.9 hours) | Reviewing 96–126 more tickets than `z-score 3`/`IQR 3.0`, while leaving 94 borderline tickets (50.9–59.9 hours) unreviewed compared to `IQR 1.0` |
+| **D-2** | Logistic regression vs. gradient boosting vs. random forest | Logistic regression CV AUC **0.8783** (2-SD range **0.8225–0.9340**) versus gradient boosting **0.8698** and random forest **0.8512**; train accuracy **0.9024** versus **0.9437** and **0.9999** (`outputs/model_comparison.csv`) | Logistic regression | Gives up automatic nonlinear interactions, which would need deliberate feature engineering |
+| **D-3** | Uncorrected vs. class-weighted vs. SMOTE logistic regression | Uncorrected: accuracy **0.8849**, precision **0.6571**, recall **0.3485**, F1 **0.4554**; class-weighted recall **0.7576** and SMOTE recall **0.7424**, but both precision values are about **0.37** (`outputs/imbalance_comparison.csv`) | Uncorrected logistic regression with INR-optimal thresholding | Requires threshold calibration and still leaves some churners uncontacted to preserve agent capacity |
+| **D-4** | Net-value-optimal vs. F1-optimal threshold; INR 500 vs. INR 1,000 contact cost | Threshold **0.30** yields **INR 27,160**; F1-optimal **0.25** yields **INR 26,700**; at INR 1,000 per contact, the highest tested value is **INR 8,880** at **0.70** (`outputs/threshold_table.csv`, `outputs/chosen_threshold.json`) | Threshold `0.30` at INR 500 per contact | The INR 1,000 scenario reaches the top of the tested grid, so an optimum above `0.70` remains unmeasured |
 
 ## Part B — Relational Layer and SQL Answers
 ### B-1. Engine and set-operation trade-off
@@ -111,3 +121,31 @@ Together, the five tests show that the overall SLA is missed: the 26.1-hour aver
 I would use the `IQR 1.5` rule to send the 160 closed tickets above 59.9 hours to manual review (`outputs/outliers.csv`). It balances a manageable review queue against the need to investigate the long right tail of slow resolutions.
 
 A stricter `z-score 3` rule would send only 64 tickets and an `IQR 3.0` rule only 34, reducing review effort but omitting 96 to 126 tickets selected by the chosen rule. A looser `IQR 1.0` rule would send 254 tickets, adding 94 borderline tickets in the 50.9–59.9 hour range to the manual-review queue.
+
+## Part D — Churn Model, Leakage Check and Outreach Threshold
+### D-1. Leakage controls
+- **What happened (`outputs/leakage_scan.csv`):** `cancellation_reason` (direction-free AUC `1.0000`) and `retention_offer_declined` (AUC `0.9233`) exceed the `0.90` flagging threshold. The strongest valid pre-churn signal, `usage_change_pct`, reaches only `0.7226`.
+- **Why they are invalid (`outputs/leakage_model_comparison.csv`):** `cancellation_reason` is logged after a subscriber requests disconnection, and `retention_offer_declined` is logged after a save offer on a cancellation call. Neither field exists when scoring active subscribers for proactive outreach. Including them raises holdout AUC from `0.8602` to `1.0000` and gives the largest standardized coefficient `3.6446`, 21.3 times the remaining-feature median of `0.1708`.
+- **Production guardrail:** Require every feature's population timestamp to precede the prediction snapshot, and fail training for any unreviewed candidate with direction-free ROC-AUC at or above `0.90`.
+
+### D-2. Model-family trade-off
+- **Winner (`lr`, `outputs/model_comparison.csv`):** Logistic regression has the highest five-fold CV ROC-AUC (`0.8783`, two-SD range `0.8225–0.9340`) and CV F1 (`0.5447`). It fits in `0.0027` seconds per fold and has almost no accuracy gap (`0.9024` train versus `0.8984` CV).
+- **Rejected alternatives:** `gb_lr0.1` has lower AUC (`0.8698`), lower F1 (`0.5175`), takes `0.1155` seconds per fold, and has a `5.00` percentage-point train-to-CV accuracy gap. `rf_100` falls to AUC `0.8512` and F1 `0.4684`, takes `0.0886` seconds per fold, and nearly memorizes training folds (`0.9999` train versus `0.8901` CV).
+- **Cost of choosing `lr`:** A linear decision boundary cannot discover nonlinear interactions, such as the combined effect of steep usage declines and high bills, unless those terms are deliberately engineered and tested.
+
+### D-3. Imbalance-strategy trade-off
+- **Why accuracy falls as recall rises (`outputs/imbalance_comparison.csv`):** The test set has 412 non-churners and 66 churners. At the default `0.50` cutoff, `class_weight_balanced` finds 50 churners rather than 23 for `none`, but creates 84 false positives instead of 12. The 27 extra true positives come with 72 extra false alarms, so accuracy falls from `0.8849` to `0.7908`; SMOTE follows the same pattern at `0.7929`.
+- **Strategy to ship:** Use standard logistic regression (`none`) with a cost-tuned threshold. At `0.50`, it has accuracy `0.8849`, precision `0.6571`, recall `0.3485`, F1 `0.4554`, and ROC-AUC `0.8602`. Class weighting and SMOTE improve recall to `0.7576` and `0.7424`, but each reduces precision to about `0.37`. Their ranking quality is similar, so the contact economics should determine the operating point.
+- **Operational cost:** The default cutoff misses 65.15% of test churners. At the INR-optimal `0.30` threshold, recall rises to `0.5606` and precision is `0.5286`, but 29 churners still go uncontacted. Compared with class weighting at `0.50`, this avoids 51 false-positive calls (`33` rather than `84`) at the cost of 13 additional false negatives.
+
+### D-4. INR outreach-threshold trade-off
+- **At INR 500 per contact (`outputs/threshold_table.csv`, `outputs/chosen_threshold.json`):** Each retained churner contributes expected value of `INR 1,680` (`0.35 × INR 4,800`) against an INR 500 call cost. Threshold `0.30` maximizes net value at `INR 27,160`: 37 true positives, 33 false positives, precision `0.5286`, recall `0.5606`, and F1 `0.5441`.
+- **Why not the F1-optimal threshold?** Threshold `0.25` has marginally higher F1 (`0.5442` versus `0.5441`) but lower value: `INR 26,700`. Its three extra true positives add `INR 5,040` of expected retention value but require 11 extra calls costing `INR 5,500`, so `0.30` gains `INR 460`. It also beats the default `0.50` threshold by `INR 6,020`.
+- **If contact cost doubles:** Recomputing all 13 thresholds with `TP × INR 1,680 − (TP + FP) × INR 1,000` gives, in order from `0.10` to `0.70`: `-INR 66,920`, `-INR 46,360`, `-INR 28,720`, `-INR 13,800`, `-INR 7,840`, `-INR 5,240`, `INR 40`, `INR 1,320`, `INR 3,640`, `INR 6,280`, `INR 5,600`, `INR 8,240`, and **`INR 8,880`**. The maximum moves to `0.70`, where 16 true positives and two false positives yield 88.89% precision.
+- **Grid limit:** Doubling contact cost raises break-even precision to 59.52%. Net value is still rising at `0.70`, so this grid cannot determine whether `0.75` or `0.80` would be better; those thresholds should be tested before deployment.
+
+### D-5. Coefficient-led retention actions
+1. **Right-size high-bill plans after usage drops (`outputs/lr_coefficients.csv`):** `usage_change_pct` (`-0.9399`) and `monthly_charges_inr` (`0.8951`) are the strongest signals. Offer a plan review or bonus data when usage drops on a high-bill account, alongside incentives for autopay (`-0.4106`) or longer contracts (`-0.4344` for one year and `-0.5593` for two years).
+2. **Escalate repeated care friction early:** `tickets_90d` (`0.6118`) and `support_calls_30d` (`0.3314`) increase churn risk, while tenure is negative (`-0.4282`). Route customers with repeated recent tickets or calls, especially in early tenure, to a senior specialist for root-cause resolution.
+
+- **Causal caveat:** Logistic-regression coefficients show adjusted associations, not treatment effects. Satisfied subscribers may self-select into autopay and longer contracts, so an A/B test is required before concluding that nudging an at-risk subscriber into either option will reduce churn.
